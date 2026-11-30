@@ -1,12 +1,12 @@
 {
   "total_cases": 14,
-  "cases_passed": 14,
+  "cases_passed": 13,
   "classification_accuracy": 1.0,
-  "avg_field_accuracy": 1.0,
+  "avg_field_accuracy": 0.9911,
   "avg_evidence_support_rate": 1.0,
   "verifier_precision": 1.0,
   "verifier_recall": 1.0,
-  "account_link_accuracy": 1.0,
+  "account_link_accuracy": 0.9286,
   "ambiguity_handling_accuracy": 1.0,
   "false_acceptance_rate": 0.0,
   "false_link_rate": 0.0,
@@ -41,17 +41,20 @@
     },
     {
       "case_id": "case_03_crestline_merged_docx",
-      "passed": true,
+      "passed": false,
       "classification_correct": true,
-      "field_accuracy": 1.0,
+      "field_accuracy": 0.875,
       "evidence_support_rate": 1.0,
       "verifier_precision": 1.0,
       "verifier_recall": 1.0,
-      "account_link_correct": true,
+      "account_link_correct": false,
       "false_acceptance_count": 0,
       "false_link": false,
       "avg_ocr_confidence": null,
-      "notes": []
+      "notes": [
+        "Field 'buyer_party': got 'flipkart', expected 'Crestline Health'",
+        "Account link: got UNMATCHED/None, expected LINKED/ACC-103"
+      ]
     },
     {
       "case_id": "case_04_solstice_scanned",

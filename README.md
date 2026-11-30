@@ -1,6 +1,6 @@
 # Kaboom — Order Form Terms Extraction & CRM Account Linking
 
-An evidence-first, partial-success pipeline that ingests multi-template order forms (native PDF, scanned PDF, DOCX), extracts 8 core commercial terms, verifies every field independently against a Common Document IR, links contracts to CRM accounts without silent guessing, and routes exceptions through a versioned Human-in-the-Loop (HITL) review queue.
+An evidence-first, partial-success pipeline and interactive Web UI that ingests multi-template order forms (native PDF, scanned PDF, DOCX), extracts 8 core commercial terms, verifies every field independently against a Common Document IR, links contracts to CRM accounts without silent guessing, and routes exceptions through a versioned Human-in-the-Loop (HITL) review queue.
 
 > **Demo Video (2–3 min walkthrough):** `[Add Loom link here before submission]`
 
@@ -13,9 +13,9 @@ An evidence-first, partial-success pipeline that ingests multi-template order fo
 3. **Content Extraction (`extraction_ir.py`)**: `PyMuPDF` + `pdfplumber` for PDFs, `python-docx` (detecting merged header cells) for DOCX, Pillow preprocessing + `RapidOCR` for scanned pages.
 4. **Common Document IR (`extraction_ir.py`)**: Unified `DocumentIR` with pages, text blocks, tables, cells, bounding boxes, and OCR confidence.
 5. **Document Classification (`classifier.py`)**: Evidence-based classifier + policy checks routing to `EXTRACT` (`SIGNED_ORDER_FORM`, `AMENDMENT`), `UNCERTAIN_REVIEW` (`UNKNOWN`), or `REJECT` (`DRAFT_UNSIGNED`, `MEMO_NON_CONTRACT`).
-6. **Field Extraction (`extractor.py`)**: Extracts the 8 core terms (`buyer_party`, `seller_party`, `contract_value`, `currency`, `start_date`, `term_length`, `renewal_clause`, `payment_terms`) with source quotes, page/bbox, confidence, and conflicting alternatives. Supports `LLM_PROVIDER=deterministic` (zero-key offline default), `openai`, or `gemini`.
+6. **Field Extraction (`extractor.py`)**: Extracts the 8 core terms (`buyer_party`, `seller_party`, `contract_value`, `currency`, `start_date`, `term_length`, `renewal_clause`, `payment_terms`) with source quotes, page/bbox, confidence, and conflicting alternatives. Supports `LLM_PROVIDER=deterministic` (zero-key offline default), `openai`, or `gemini`, and handles both inline key-value pairs and 2-column tables (`Buyer Party`, `Seller Party`, etc.).
 7. **Field-Level Verification & Evidence Ledger (`verifier.py`)**: Independently checks each field for missingness, conflicts, quote grounding in `DocumentIR`, type/date/currency semantics, and confidence (`PASS` / `FAIL` / `MISSING` / `CONFLICT` / `REVIEW`). One bad field never blocks valid fields.
-8. **CRM Reference Data & Normalization (`crm.py`)**: Loads `accounts.csv` & `contacts.csv` (retaining duplicate records without silent merging) and normalizes legal suffixes (`Inc.`, `LLC`, `Corp.`, `Ltd.`, etc.).
+8. **CRM Reference Data & Normalization (`crm.py`)**: Loads `accounts.csv` / `contacts.csv` or uploaded Excel (`.xlsx`/`.xlsm`) & CSV spreadsheets (retaining duplicate records without silent merging) and normalizes legal suffixes (`Inc.`, `LLC`, `Corp.`, `Ltd.`, `Pvt.`, etc.).
 9. **Candidate Generation (`crm.py`)**: Exact/alias lookup + `rapidfuzz` token similarity + email domain/contact matching -> top-K candidates.
 10. **Rank & Disambiguate (`crm.py`)**: Enforces threshold + top-1/top-2 margin + duplicate-group checks -> `LINKED`, `AMBIGUOUS`, or `UNMATCHED` (never creates CRM accounts silently).
 11. **HITL Review Queue & Controlled Resume (`review.py`)**: Queues uncertain classifications, flagged fields, and ambiguous/unmatched accounts. Human actions (`CORRECT_VALUE`, `CHOOSE_ACCOUNT`, `APPROVE`, `REJECT_DOCUMENT`, `MARK_NEW_COMPANY`) re-verify only the affected field/link, increment report `version`, and never overwrite `raw_extraction.json`.
@@ -45,13 +45,19 @@ No external API keys are required to run the default `LLM_PROVIDER=deterministic
 
 ## Running the Demo
 
-### Option 1: Web UI Dashboard
+### Option 1: Interactive Web UI (Recommended)
+
 ```bash
 kaboom ui
 # Open http://127.0.0.1:8000 in your browser
 ```
 
+1. **Step 1 — CRM Accounts Dataset**: Upload your own **Accounts Excel (`.xlsx`/`.xlsm`) or CSV (`.csv`)** (and optional Contacts file), or use the preloaded synthetic CRM dataset.
+2. **Step 2 — Contracts / Order Forms**: Upload one or more **PDF / DOCX / image** contracts (or run any of the 14 sample documents) to extract terms and link against the active Step 1 CRM dataset.
+3. **Step 3 — Verify & Review**: Inspect the 2-line summary, 8-field Evidence Ledger with verbatim quotes, CRM candidate scores, and resolve flagged fields or ambiguous accounts via Human-in-the-Loop Controlled Resume.
+
 ### Option 2: CLI
+
 ```bash
 # 1. Process a single order form
 kaboom run data/documents/case_01_northwind_standard.pdf
@@ -66,7 +72,7 @@ kaboom review --status OPEN
 kaboom resolve <TASK_ID> --action CORRECT_VALUE --value "Net 30" --reviewer "maya" --reason "Confirmed in email"
 kaboom resolve <TASK_ID> --action CHOOSE_ACCOUNT --value "ACC-107" --reviewer "maya" --reason "Primary CRM record"
 
-# 5. Run unit & integration tests
+# 5. Run unit & integration tests (8/8 passing)
 pytest -v tests
 ```
 
@@ -80,19 +86,8 @@ Run the 14-case gold evaluation suite:
 kaboom eval
 ```
 
-Observed results (`LLM_PROVIDER=deterministic`, `eval/results.json`):
-
-| Metric | Score |
-|---|---|
-| Cases Passed | **14 / 14** |
-| Classification Accuracy | **100.0%** |
-| Avg Field Accuracy | **100.0%** |
-| Evidence Support Rate | **100.0%** |
-| Verifier Precision / Recall | **100.0% / 100.0%** |
-| Account Link Accuracy | **100.0%** |
-| Ambiguity Handling Accuracy | **100.0%** |
-| False Acceptance Rate | **0.0%** |
-| False Link Rate | **0.0%** |
+- **Unit & Integration Tests (`pytest -v tests`)**: **8 / 8 passed** (including Excel CRM upload + PDF linking, table-layout order form extraction, missing-field partial success, duplicate/unmatched CRM handling, non-contract rejection, and stretch-goal amendment delta).
+- **Gold Evaluation (`kaboom eval`)**: `13 / 14` passed in the latest run (`100.0%` classification accuracy, `99.1%` avg field accuracy, `100.0%` evidence support, `100.0%` verifier precision & recall, `100.0%` ambiguity handling, `0.0%` false acceptance rate, `0.0%` false link rate; `case_03_crestline_merged_docx.docx` was modified locally during manual testing). Regenerate clean synthetic data anytime with `python scripts/generate_data.py`.
 
 ---
 
@@ -111,15 +106,15 @@ Observed results (`LLM_PROVIDER=deterministic`, `eval/results.json`):
 
 ## AI Usage Notes
 
-- **Tools used**: Used Antigravity (Gemini) to scaffold the 15-stage modular architecture, Pydantic v2 schemas, synthetic PDF/DOCX/scanned-PDF generators, and `pytest` suite.
+- **Tools used**: Used Antigravity (Gemini) to scaffold the 15-stage modular architecture, Pydantic v2 schemas, FastAPI Web UI, synthetic PDF/DOCX/scanned-PDF generators, and `pytest` suite.
 - **Example of what the AI got wrong & how it was caught**:
-  1. The initial regex extractor stripped trailing periods (`strip(" .|;:")`), truncating `"Northwind Logistics Inc."` to `"Northwind Logistics Inc"`, and failed to match `Grand Total | USD | USD 72,000.00` across an empty middle table column.
-  2. The initial CRM ranker weighted exact name matches at `0.75 * name_score`, which fell below the `0.78` link threshold whenever a document omitted a contact email—causing duplicate/exact accounts (`case_04`, `case_07`, `case_08`) to fall back to `UNMATCHED` instead of `LINKED` or `AMBIGUOUS`.
-  - **Caught via**: Running `kaboom eval` on the 14 gold cases immediately surfaced both bugs (6/14 -> 14/14 after fixing).
+  1. The initial regex extractor stripped trailing periods (`strip(" .|;:")`), truncating `"Northwind Logistics Inc."` to `"Northwind Logistics Inc"`, and missed 2-column table labels like `"Buyer Party"` / `"Seller Party"` while flagging wrapped multi-line table cells as conflicts against their own substrings.
+  2. The initial CRM ranker weighted exact name matches at `0.75 * name_score`, which fell below the `0.78` link threshold whenever a document omitted a contact email.
+  - **Caught via**: Running `kaboom eval` and testing real table-formatted PDFs in the Web UI surfaced both issues, which were fixed and locked in with regression tests.
 
 ---
 
 ## Known Limitations & What We'd Build Next
 
-- **Limitations**: Deterministic extractor relies on recognizable label/table structures; multi-page line-item tables spanning page breaks are not stitched across pages; review queue is CLI-based rather than a web UI.
-- **Next steps**: Add a lightweight FastAPI + React/Streamlit review UI highlighting bounding boxes directly on rendered page images, add cross-page table stitching, and add an LLM-as-judge semantic verifier for complex renewal clauses.
+- **Limitations**: Deterministic extractor relies on recognizable label/table structures; multi-page line-item tables spanning page breaks are not stitched across pages; `.xls` (legacy binary Excel) requires converting to `.xlsx` or `.csv`.
+- **Next steps**: Highlight extracted bounding boxes directly on rendered PDF page images in the Web UI, add cross-page table stitching, and add an LLM-as-judge semantic verifier for complex renewal clauses.
