@@ -42,11 +42,12 @@
     header h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
     header .sub { font-size: 12px; color: #b7c2df; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select, input[type="text"] {
-      padding: 7px 10px;
+    select, input[type="text"], input[type="file"] {
+      padding: 6px 8px;
       border-radius: 6px;
       border: 1px solid var(--border);
-      font-size: 13px;
+      font-size: 12.5px;
+      background: #fff;
     }
     button {
       padding: 7px 12px;
@@ -63,12 +64,44 @@
     button.small { padding: 4px 8px; font-size: 12px; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
 
+    .steps-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 14px 20px 0;
+    }
+    @media (max-width: 900px) { .steps-bar { grid-template-columns: 1fr; } }
+    .step-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .step-num {
+      background: var(--primary);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-right: 6px;
+    }
+    .step-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .hint { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+
     .layout {
       display: grid;
       grid-template-columns: 320px 1fr;
       gap: 16px;
-      padding: 16px 20px;
-      min-height: calc(100vh - 64px);
+      padding: 14px 20px 20px;
+      min-height: calc(100vh - 200px);
     }
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 
@@ -78,7 +111,7 @@
       border-radius: 10px;
       padding: 14px;
     }
-    .sidebar-list { display: flex; flex-direction: column; gap: 8px; max-height: 75vh; overflow-y: auto; }
+    .sidebar-list { display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow-y: auto; }
     .doc-item {
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -144,19 +177,46 @@
   <header>
     <div>
       <h1>Kaboom | Order Form Extraction & CRM Account Linking</h1>
-      <div class="sub">Evidence-first extraction • Field-level verification • Human-in-the-loop Controlled Resume</div>
+      <div class="sub">Step 1: Upload Accounts Excel/CSV • Step 2: Upload Contract PDF/DOCX • Step 3: Verify & Link</div>
     </div>
     <div class="toolbar">
-      <select id="sampleSelect"></select>
-      <button onclick="runSelectedSample()">Run Sample</button>
-      <button class="secondary" onclick="runBatch()">Run All Samples</button>
-      <label class="outline" style="background:#fff;color:#182235;padding:6px 10px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;">
-        Upload PDF/DOCX
-        <input id="fileUpload" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" style="display:none" onchange="uploadFile(this)" />
-      </label>
       <button class="secondary" onclick="runEval()">Run 14-Case Eval</button>
     </div>
   </header>
+
+  <section class="steps-bar">
+    <!-- STEP 1: CRM DATASET UPLOAD -->
+    <div class="step-card">
+      <div class="step-head">
+        <div><span class="step-num">STEP 1</span><b>CRM Accounts Dataset (Excel / CSV)</b></div>
+        <span id="crmStatusBadge" class="badge b-pass">Loading...</span>
+      </div>
+      <div class="step-row">
+        <input id="accountsFileInput" type="file" accept=".xlsx,.xlsm,.csv" title="Accounts Excel or CSV" />
+        <input id="contactsFileInput" type="file" accept=".xlsx,.xlsm,.csv" title="Optional Contacts Excel or CSV" />
+        <button class="small" onclick="uploadCRM()">Load Dataset</button>
+        <button class="small outline" onclick="viewLoadedAccounts()">Preview</button>
+        <button class="small outline" onclick="resetCRM()">Reset Default</button>
+      </div>
+      <div class="hint">Upload <b>accounts.xlsx / .csv</b> (columns: <code>account_id</code>, <code>name</code>, optional <code>aliases</code>, <code>domain</code>) and optional <b>contacts.xlsx / .csv</b>.</div>
+    </div>
+
+    <!-- STEP 2: CONTRACTS UPLOAD / RUN -->
+    <div class="step-card">
+      <div class="step-head">
+        <div><span class="step-num">STEP 2</span><b>Contracts / Order Forms (PDF / DOCX)</b></div>
+        <span class="badge b-info">Links against Step 1 CRM</span>
+      </div>
+      <div class="step-row">
+        <input id="contractFilesInput" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" multiple />
+        <button class="small" onclick="uploadContracts()">Process Uploaded PDF(s)</button>
+        <select id="sampleSelect"></select>
+        <button class="small outline" onclick="runSelectedSample()">Run Sample</button>
+        <button class="small secondary" onclick="runBatch()">Run All Samples</button>
+      </div>
+      <div class="hint">Upload one or more signed order forms, amendments, or drafts to extract terms and link to the active CRM dataset.</div>
+    </div>
+  </section>
 
   <div class="layout">
     <aside class="panel">
@@ -165,17 +225,23 @@
         <span id="openQueueBadge" class="badge b-warn">0 Open Review</span>
       </div>
       <div id="docList" class="sidebar-list">
-        <div style="color:var(--muted);font-size:13px;">No documents processed yet. Click <b>Run Sample</b> or <b>Run All Samples</b>.</div>
+        <div style="color:var(--muted);font-size:13px;">No documents processed yet.</div>
       </div>
     </aside>
 
     <main class="panel" id="mainPane">
-      <div style="color:var(--muted);font-size:14px;">Select a document on the left, upload a file, or click <b>Run 14-Case Eval</b> to inspect metrics.</div>
+      <div style="color:var(--muted);font-size:14px;">
+        <b>Workflow:</b><br/>
+        1. Upload your <b>Accounts Excel/CSV</b> in <b>Step 1</b> (or keep the preloaded synthetic CRM dataset).<br/>
+        2. Upload your <b>Contract PDF/DOCX</b> in <b>Step 2</b> (or run a sample document).<br/>
+        3. Inspect extracted terms, source quotes, CRM account matches, and resolve any flagged items here.
+      </div>
     </main>
   </div>
 
   <script>
     let allAccounts = [];
+    let crmInfo = {};
     let currentDocId = null;
 
     function statusBadge(status) {
@@ -190,10 +256,69 @@
         fetch("/api/sample-docs").then(r => r.json()),
         fetch("/api/crm/accounts").then(r => r.json()),
       ]);
-      allAccounts = acctsRes.accounts || [];
+      updateCrmState(acctsRes);
       const sel = document.getElementById("sampleSelect");
       sel.innerHTML = (samplesRes.files || []).map(f => `<option value="${f}">${f}</option>`).join("");
       await refreshSidebar();
+    }
+
+    function updateCrmState(acctsRes) {
+      crmInfo = acctsRes;
+      allAccounts = acctsRes.accounts || [];
+      const badge = document.getElementById("crmStatusBadge");
+      badge.textContent = `${acctsRes.crm_source} (${acctsRes.account_count} accts, ${acctsRes.contact_count} contacts)`;
+    }
+
+    async function uploadCRM() {
+      const accInput = document.getElementById("accountsFileInput");
+      const conInput = document.getElementById("contactsFileInput");
+      if (!accInput.files.length) {
+        alert("Please select an Accounts Excel (.xlsx) or CSV (.csv) file first.");
+        return;
+      }
+      const fd = new FormData();
+      fd.append("accounts_file", accInput.files[0]);
+      if (conInput.files.length) {
+        fd.append("contacts_file", conInput.files[0]);
+      }
+      const resp = await fetch("/api/crm/upload", { method: "POST", body: fd });
+      const data = await resp.json();
+      if (!resp.ok) {
+        alert(data.detail || "Failed to load CRM file");
+        return;
+      }
+      updateCrmState(data);
+      viewLoadedAccounts();
+    }
+
+    async function resetCRM() {
+      const data = await fetch("/api/crm/reset", { method: "POST" }).then(r => r.json());
+      updateCrmState(data);
+      viewLoadedAccounts();
+    }
+
+    function viewLoadedAccounts() {
+      const main = document.getElementById("mainPane");
+      main.innerHTML = `
+        <h2 style="margin-top:0;">Active CRM Dataset: ${crmInfo.crm_source}</h2>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">
+          ${crmInfo.account_count} accounts and ${crmInfo.contact_count} contacts loaded. Now upload contract PDFs in <b>Step 2</b>.
+        </div>
+        <table>
+          <thead><tr><th>Account ID</th><th>Name</th><th>Aliases</th><th>Domain</th><th>Tier</th></tr></thead>
+          <tbody>
+            ${allAccounts.map(a => `
+              <tr>
+                <td><b>${a.account_id}</b></td>
+                <td>${a.name}</td>
+                <td>${(a.aliases || []).join(", ") || "-"}</td>
+                <td>${a.domain || "-"}</td>
+                <td>${a.tier || "-"}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
     }
 
     async function refreshSidebar() {
@@ -324,37 +449,46 @@
       `;
     }
 
+    async function uploadContracts() {
+      const input = document.getElementById("contractFilesInput");
+      if (!input.files.length) {
+        alert("Please select one or more contract PDF/DOCX files first.");
+        return;
+      }
+      const fd = new FormData();
+      for (const f of input.files) {
+        fd.append("files", f);
+      }
+      const resp = await fetch("/api/process/upload", { method: "POST", body: fd });
+      const data = await resp.json();
+      input.value = "";
+      if (!resp.ok) {
+        alert(data.detail || "Contract upload failed");
+        return;
+      }
+      if (data.reports?.length) {
+        await selectDoc(data.reports[0].document_id);
+      }
+    }
+
     async function runSelectedSample() {
       const file_name = document.getElementById("sampleSelect").value;
       const res = await fetch("/api/process/sample", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({file_name})
+        body: JSON.stringify({file_name, force: true})
       }).then(r => r.json());
       await selectDoc(res.report.document_id);
     }
 
     async function runBatch() {
       const main = document.getElementById("mainPane");
-      main.innerHTML = `<div style="font-size:14px;">Processing all sample documents...</div>`;
+      main.innerHTML = `<div style="font-size:14px;">Processing all sample documents against active CRM...</div>`;
       const res = await fetch("/api/process/batch", {method: "POST"}).then(r => r.json());
       if (res.reports?.length) {
         await selectDoc(res.reports[0].document_id);
       } else {
         await refreshSidebar();
-      }
-    }
-
-    async function uploadFile(input) {
-      if (!input.files.length) return;
-      const fd = new FormData();
-      fd.append("file", input.files[0]);
-      const res = await fetch("/api/process/upload", {method: "POST", body: fd}).then(r => r.json());
-      input.value = "";
-      if (res.report) {
-        await selectDoc(res.report.document_id);
-      } else {
-        alert(res.detail || "Upload failed");
       }
     }
 

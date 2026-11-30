@@ -174,3 +174,32 @@ def test_web_ui_endpoints(tmp_path: Path, monkeypatch):
     assert rep.status_code == 200
     assert rep.json()["report"]["account_link"]["account_id"] == "ACC-101"
 
+    # Step 1: Upload custom Excel (.xlsx) accounts dataset
+    import io
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["account_id", "name", "aliases", "domain"])
+    ws.append(["CUST-999", "Zephyr Robotics Inc.", "Zephyr Robotics", "zephyrrobotics.example"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+
+    crm_resp = client.post(
+        "/api/crm/upload",
+        files={"accounts_file": ("custom_accounts.xlsx", buf, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+    )
+    assert crm_resp.status_code == 200
+    assert crm_resp.json()["account_count"] == 1
+
+    # Step 2: Upload contract PDF and verify it links against the uploaded Excel account
+    pdf_bytes = (DOC_DIR / "case_09_zephyr_unmatched.pdf").read_bytes()
+    up_resp = client.post(
+        "/api/process/upload",
+        files={"files": ("zephyr.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+    )
+    assert up_resp.status_code == 200
+    assert up_resp.json()["report"]["account_link"]["status"] == "LINKED"
+    assert up_resp.json()["report"]["account_link"]["account_id"] == "CUST-999"
+

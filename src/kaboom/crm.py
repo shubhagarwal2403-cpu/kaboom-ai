@@ -112,6 +112,106 @@ class CRMIndex:
 
         return cls(accounts=accounts, contacts=contacts)
 
+    @classmethod
+    def from_spreadsheet_files(
+        cls,
+        accounts_file: str | Path,
+        contacts_file: str | Path | None = None,
+    ) -> "CRMIndex":
+        """Load CRM accounts (and optional contacts) from .xlsx or .csv files."""
+
+        def _read_rows(path: Path) -> list[dict[str, str]]:
+            ext = path.suffix.lower()
+            if ext in {".xlsx", ".xlsm"}:
+                import openpyxl
+
+                wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+                ws = wb.active
+                rows_iter = ws.iter_rows(values_only=True)
+                headers_raw = next(rows_iter, None)
+                if not headers_raw:
+                    return []
+                headers = [str(h or "").strip().lower().replace(" ", "_") for h in headers_raw]
+                out: list[dict[str, str]] = []
+                for row in rows_iter:
+                    if not any(cell is not None and str(cell).strip() for cell in row):
+                        continue
+                    out.append(
+                        {
+                            headers[i]: (str(row[i]).strip() if i < len(row) and row[i] is not None else "")
+                            for i in range(len(headers))
+                            if headers[i]
+                        }
+                    )
+                return out
+
+            with path.open("r", encoding="utf-8-sig", newline="") as f:
+                reader = csv.DictReader(f)
+                return [
+                    {
+                        (k or "").strip().lower().replace(" ", "_"): (v or "").strip()
+                        for k, v in row.items()
+                    }
+                    for row in reader
+                ]
+
+        acc_rows = _read_rows(Path(accounts_file))
+        accounts: list[AccountRecord] = []
+        for idx, row in enumerate(acc_rows, start=1):
+            acc_id = (
+                row.get("account_id")
+                or row.get("id")
+                or row.get("acct_id")
+                or f"ACC-{idx:03d}"
+            )
+            name = (
+                row.get("name")
+                or row.get("account_name")
+                or row.get("company")
+                or row.get("company_name")
+                or ""
+            )
+            if not name:
+                continue
+            raw_aliases = row.get("aliases") or row.get("alias") or ""
+            aliases = [
+                a.strip()
+                for a in re.split(r"[|;,]", raw_aliases)
+                if a.strip()
+            ]
+            accounts.append(
+                AccountRecord(
+                    account_id=acc_id,
+                    name=name,
+                    aliases=aliases,
+                    domain=(row.get("domain") or row.get("website") or "").lower(),
+                    tier=row.get("tier") or "",
+                    owner=row.get("owner") or "",
+                    notes=row.get("notes") or "",
+                )
+            )
+
+        contacts: list[ContactRecord] = []
+        if contacts_file and Path(contacts_file).exists():
+            con_rows = _read_rows(Path(contacts_file))
+            for idx, row in enumerate(con_rows, start=1):
+                cid = row.get("contact_id") or row.get("id") or f"CON-{idx:03d}"
+                aid = row.get("account_id") or row.get("acct_id") or ""
+                cname = row.get("name") or row.get("contact_name") or ""
+                if not cname:
+                    continue
+                contacts.append(
+                    ContactRecord(
+                        contact_id=cid,
+                        account_id=aid,
+                        name=cname,
+                        email=(row.get("email") or "").lower(),
+                        title=row.get("title") or "",
+                    )
+                )
+
+        return cls(accounts=accounts, contacts=contacts)
+
     def generate_candidates(
         self,
         buyer_name: str | None,
