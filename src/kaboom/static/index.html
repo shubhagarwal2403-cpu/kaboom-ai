@@ -276,19 +276,33 @@
         alert("Please select an Accounts Excel (.xlsx) or CSV (.csv) file first.");
         return;
       }
-      const fd = new FormData();
-      fd.append("accounts_file", accInput.files[0]);
-      if (conInput.files.length) {
-        fd.append("contacts_file", conInput.files[0]);
+      const badge = document.getElementById("crmStatusBadge");
+      badge.className = "badge b-warn";
+      badge.textContent = "Loading dataset...";
+      try {
+        const fd = new FormData();
+        fd.append("accounts_file", accInput.files[0]);
+        if (conInput.files.length) {
+          fd.append("contacts_file", conInput.files[0]);
+        }
+        const resp = await fetch("/api/crm/upload", { method: "POST", body: fd });
+        const text = await resp.text();
+        let data = {};
+        try { data = JSON.parse(text); } catch { data = { detail: text }; }
+        if (!resp.ok) {
+          badge.className = "badge b-fail";
+          badge.textContent = "Upload failed";
+          alert(data.detail || `Failed to load CRM file (HTTP ${resp.status})`);
+          return;
+        }
+        badge.className = "badge b-pass";
+        updateCrmState(data);
+        viewLoadedAccounts();
+      } catch (err) {
+        badge.className = "badge b-fail";
+        badge.textContent = "Upload error";
+        alert(`Error uploading CRM dataset: ${err.message}`);
       }
-      const resp = await fetch("/api/crm/upload", { method: "POST", body: fd });
-      const data = await resp.json();
-      if (!resp.ok) {
-        alert(data.detail || "Failed to load CRM file");
-        return;
-      }
-      updateCrmState(data);
-      viewLoadedAccounts();
     }
 
     async function resetCRM() {
