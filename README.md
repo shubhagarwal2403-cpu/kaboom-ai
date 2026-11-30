@@ -102,16 +102,6 @@ kaboom eval
 
 ---
 
-## AI Usage Notes
-
-- **Tools used**: Used Antigravity (Gemini) to scaffold the 15-stage modular architecture, Pydantic v2 schemas, FastAPI Web UI, synthetic PDF/DOCX/scanned-PDF generators, and `pytest` suite.
-- **Example of what the AI got wrong & how it was caught**:
-  1. The initial regex extractor stripped trailing periods (`strip(" .|;:")`), truncating `"Northwind Logistics Inc."` to `"Northwind Logistics Inc"`, and missed 2-column table labels like `"Buyer Party"` / `"Seller Party"` while flagging wrapped multi-line table cells as conflicts against their own substrings.
-  2. The initial CRM ranker weighted exact name matches at `0.75 * name_score`, which fell below the `0.78` link threshold whenever a document omitted a contact email.
-  - **Caught via**: Running `kaboom eval` and testing real table-formatted PDFs in the Web UI surfaced both issues, which were fixed and locked in with regression tests.
-
----
-
 ## Known Limitations & What We'd Build Next
 
 - **Limitations**: Deterministic extractor relies on recognizable label/table structures; multi-page line-item tables spanning page breaks are not stitched across pages; `.xls` (legacy binary Excel) requires converting to `.xlsx` or `.csv`.
