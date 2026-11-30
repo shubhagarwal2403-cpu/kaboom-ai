@@ -1,0 +1,11 @@
+contact_id,account_id,name,email,title
+CON-201,ACC-101,Elena Vance,elena.vance@northwindlogistics.example,VP Operations
+CON-202,ACC-101,Bob Carter,rcarter@northwindlogistics.example,IT Director
+CON-203,ACC-102,Marcus Chen,m.chen@vanguardmfg.example,Head of Procurement
+CON-204,ACC-103,Dr. Hannah Kim,hkim@crestlinehealth.example,CIO
+CON-205,ACC-104,Tyler Ross,tross@apexmeridian.example,Director of IT
+CON-206,ACC-105,Claire Bennett,cbennett@meridianretail.example,VP Finance
+CON-207,ACC-106,Devon Alverez,dalverez@solsticeenergy.example,SVP Engineering
+CON-208,ACC-107,Nadia Okafor,nokafor@cobaltfintech.example,General Counsel
+CON-209,ACC-109,Owen Gallagher,ogallagher@harborviewbio.example,VP Finance
+CON-210,ACC-110,Grace Holloway,gholloway@redwoodbuild.example,Controller

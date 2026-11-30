@@ -1,0 +1,11 @@
+account_id,name,aliases,domain,tier,owner,notes
+ACC-101,Northwind Logistics Inc.,Northwind Freight|NW Logistics,northwindlogistics.example,Tier 1,Maya Lin,Enterprise freight platform
+ACC-102,Vanguard Precision Manufacturing LLC,Vanguard Precision|Vanguard Mfg,vanguardmfg.example,Tier 1,Carlos Rivera,Midwest manufacturing
+ACC-103,Crestline Healthcare Systems,Crestline Health|Crestline,crestlinehealth.example,Tier 2,Priya Nair,Regional clinics
+ACC-104,Apex Meridian Retail Corp.,Meridian Retail|Apex Meridian,apexmeridian.example,Tier 2,Jordan Brooks,West coast retail
+ACC-105,Meridian Retail Group Ltd.,Meridian Retail|Meridian Group,meridianretail.example,Tier 2,Samira Patel,UK/US retail
+ACC-106,Solstice Energy Partners,Solstice Energy,solsticeenergy.example,Tier 1,Maya Lin,Clean energy
+ACC-107,Cobalt FinTech Solutions Inc.,Cobalt FinTech|Cobalt Tech,cobaltfintech.example,Tier 1,Carlos Rivera,Primary CRM record
+ACC-108,Cobalt FinTech Solutions,Cobalt FinTech,cobaltfintech.example,Tier 2,Jordan Brooks,Duplicate record from legacy import
+ACC-109,Harborview Biotech Inc.,Harborview Bio,harborviewbio.example,Tier 2,Priya Nair,Lab analytics
+ACC-110,Redwood Construction Co.,Redwood Builders,redwoodbuild.example,Tier 3,Samira Patel,Commercial construction

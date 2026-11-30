@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kaboom-order-forms"
+version = "0.1.0"
+description = "Evidence-first order form terms extraction, field verification, CRM account linking, and human-in-the-loop review."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.7.0",
+    "python-dotenv>=1.0.1",
+    "pymupdf>=1.24.0",
+    "pdfplumber>=0.11.0",
+    "python-docx>=1.1.0",
+    "pillow>=10.3.0",
+    "rapidfuzz>=3.9.0",
+    "reportlab>=4.2.0",
+    "rapidocr-onnxruntime>=1.3.0",
+    "numpy>=1.26.0",
+    "rich>=13.7.0",
+]
+
+[project.optional-dependencies]
+llm = [
+    "openai>=1.30.0",
+    "google-genai>=0.3.0",
+]
+dev = [
+    "pytest>=8.2.0",
+]
+
+[project.scripts]
+kaboom = "kaboom.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

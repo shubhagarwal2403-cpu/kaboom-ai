@@ -1,0 +1,228 @@
+[
+  {
+    "case_id": "case_01_northwind_standard",
+    "file_path": "data/documents/case_01_northwind_standard.pdf",
+    "description": "Clean PDF order form for Northwind Logistics Inc.",
+    "expected_doc_class": "SIGNED_ORDER_FORM",
+    "expected_route": "EXTRACT",
+    "expected_terms": {
+      "buyer_party": "Northwind Logistics Inc.",
+      "seller_party": "Kaboom Software Inc.",
+      "contract_value": "48000",
+      "currency": "USD",
+      "start_date": "2026-02-01",
+      "term_length": "12",
+      "renewal_clause": "Auto-renew disabled; manual renewal with 45 days notice",
+      "payment_terms": "Net 30"
+    },
+    "expected_flagged_fields": [],
+    "expected_account_status": "LINKED",
+    "expected_account_id": "ACC-101"
+  },
+  {
+    "case_id": "case_02_vanguard_table_footnote",
+    "file_path": "data/documents/case_02_vanguard_table_footnote.pdf",
+    "description": "Table-heavy PDF with totals row, footnote, and CRM alias",
+    "expected_doc_class": "SIGNED_ORDER_FORM",
+    "expected_route": "EXTRACT",
+    "expected_terms": {
+      "buyer_party": "Vanguard Precision",
+      "seller_party": "Kaboom Software Inc.",
+      "contract_value": "72000",
+      "currency": "USD",
+      "start_date": "2026-03-01",
+      "term_length": "24",
+      "renewal_clause": "Auto-renews for 12 months unless cancelled 60 days prior",
+      "payment_terms": "Net 45"
+    },
+    "expected_flagged_fields": [],
+    "expected_account_status": "LINKED",
+    "expected_account_id": "ACC-102"
+  },
+  {
+    "case_id": "case_03_crestline_merged_docx",
+    "file_path": "data/documents/case_03_crestline_merged_docx.docx",
+    "description": "DOCX order form with merged header cells",
+    "expected_doc_class": "SIGNED_ORDER_FORM",
+    "expected_route": "EXTRACT",
+    "expected_terms": {
+      "buyer_party": "Crestline Health",
+      "seller_party": "Kaboom Software Inc.",
+      "contract_value": "120000",
+      "currency": "USD",
+      "start_date": "2026-04-01",
+      "term_length": "36",
+      "renewal_clause": "Auto-renew enabled with 30 days opt-out notice",
+      "payment_terms": "Net 30"
+    },
+    "expected_flagged_fields": [],
+    "expected_account_status": "LINKED",
+    "expected_account_id": "ACC-103"
+  },
+  {
+    "case_id": "case_04_solstice_scanned",
+    "file_path": "data/documents/case_04_solstice_scanned.pdf",
+    "description": "Scanned-looking rotated PDF routed to RapidOCR",
+    "expected_doc_class": "SIGNED_ORDER_FORM",
+    "expected_route": "EXTRACT",
+    "expected_terms": {
+      "buyer_party": "Solstice Energy Partners",
+      "seller_party": "Kaboom Software Inc.",
+      "contract_value": "95000",
+      "currency": "USD",
+      "start_date": "2026-05-01",
+      "term_length": "12",
+      "renewal_clause": "Auto-renew off; 30 days notice",
+      "payment_terms": "Net 30"
+    },
+    "expected_flagged_fields": [],
+    "expected_account_status": "LINKED",
+    "expected_account_id": "ACC-106"
+  },
+  {
+    "case_id": "case_05_harborview_missing_field",
+    "file_path": "data/documents/case_05_harborview_missing_field.pdf",
+    "description": "Missing payment_terms flagged without blocking other 7 fields",
+    "expected_doc_class": "SIGNED_ORDER_FORM",
+    "expected_route": "EXTRACT",
+    "expected_terms": {
+      "buyer_party": "Harborview Biotech Inc.",
+      "seller_party": "Kaboom Software Inc.",
+      "contract_value": "36000",
+      "currency": "USD",
+      "start_date": "2026-06-01",
+      "term_length": "12",
+      "renewal_clause": "Auto-renews annually unless 30 days notice given",
+      "payment_terms": null
+    },
+    "expected_flagged_fields": [
+      "payment_terms"
+    ],
+    "expected_account_status": "LINKED",
+    "expected_account_id": "ACC-109"
+  },
+  {
+    "case_id": "case_06_redwood_conflict_value",
+    "file_path": "data/documents/case_06_redwood_conflict_value.pdf",
+    "description": "Conflicting contract_value triggers CONFLICT flag",
+    "expected_doc_class": "SIGNED_ORDER_FORM",
+    "expected_route": "EXTRACT",
+    "expected_terms": {
+      "buyer_party": "Redwood Construction Co.",
+      "seller_party": "Kaboom Software Inc.",
+      "contract_value": "24000",
+      "currency": "USD",
+      "start_date": "2026-07-01",
+      "term_length": "12",
+      "renewal_clause": "Auto-renew disabled",
+      "payment_terms": "Net 30"
+    },
+    "expected_flagged_fields": [
+      "contract_value"
+    ],
+    "expected_account_status": "LINKED",
+    "expected_account_id": "ACC-110"
+  },
+  {
+    "case_id": "case_07_cobalt_duplicate_crm",
+    "file_path": "data/documents/case_07_cobalt_duplicate_crm.pdf",
+    "description": "Duplicate CRM records ACC-107 & ACC-108 trigger AMBIGUOUS",
+    "expected_doc_class": "SIGNED_ORDER_FORM",
+    "expected_route": "EXTRACT",
+    "expected_terms": {},
+    "expected_flagged_fields": [],
+    "expected_account_status": "AMBIGUOUS",
+    "expected_account_id": null
+  },
+  {
+    "case_id": "case_08_meridian_ambiguous",
+    "file_path": "data/documents/case_08_meridian_ambiguous.pdf",
+    "description": "Ambiguous buyer name matching two distinct accounts",
+    "expected_doc_class": "SIGNED_ORDER_FORM",
+    "expected_route": "EXTRACT",
+    "expected_terms": {},
+    "expected_flagged_fields": [],
+    "expected_account_status": "AMBIGUOUS",
+    "expected_account_id": null
+  },
+  {
+    "case_id": "case_09_zephyr_unmatched",
+    "file_path": "data/documents/case_09_zephyr_unmatched.pdf",
+    "description": "New company not in CRM returns UNMATCHED",
+    "expected_doc_class": "SIGNED_ORDER_FORM",
+    "expected_route": "EXTRACT",
+    "expected_terms": {},
+    "expected_flagged_fields": [],
+    "expected_account_status": "UNMATCHED",
+    "expected_account_id": null
+  },
+  {
+    "case_id": "case_10_unsigned_draft",
+    "file_path": "data/documents/case_10_unsigned_draft.pdf",
+    "description": "Unsigned draft rejected by policy check",
+    "expected_doc_class": "DRAFT_UNSIGNED",
+    "expected_route": "REJECT",
+    "expected_terms": {},
+    "expected_flagged_fields": [],
+    "expected_account_status": null,
+    "expected_account_id": null
+  },
+  {
+    "case_id": "case_11_internal_memo",
+    "file_path": "data/documents/case_11_internal_memo.docx",
+    "description": "Internal memo DOCX rejected as non-contract",
+    "expected_doc_class": "MEMO_NON_CONTRACT",
+    "expected_route": "REJECT",
+    "expected_terms": {},
+    "expected_flagged_fields": [],
+    "expected_account_status": null,
+    "expected_account_id": null
+  },
+  {
+    "case_id": "case_12_uncertain_signature",
+    "file_path": "data/documents/case_12_uncertain_signature.pdf",
+    "description": "Order form missing signature routed to UNCERTAIN_REVIEW",
+    "expected_doc_class": "UNKNOWN",
+    "expected_route": "UNCERTAIN_REVIEW",
+    "expected_terms": {},
+    "expected_flagged_fields": [],
+    "expected_account_status": null,
+    "expected_account_id": null
+  },
+  {
+    "case_id": "case_13_northwind_amendment",
+    "file_path": "data/documents/case_13_northwind_amendment.pdf",
+    "description": "Stretch goal: Signed amendment updating Northwind value (+14,000 USD)",
+    "expected_doc_class": "AMENDMENT",
+    "expected_route": "EXTRACT",
+    "expected_terms": {
+      "buyer_party": "Northwind Logistics Inc.",
+      "contract_value": "62000",
+      "currency": "USD"
+    },
+    "expected_flagged_fields": [],
+    "expected_account_status": "LINKED",
+    "expected_account_id": "ACC-101",
+    "expected_amendment_delta": 14000.0
+  },
+  {
+    "case_id": "case_14_vanguard_eur_docx",
+    "file_path": "data/documents/case_14_vanguard_eur_docx.docx",
+    "description": "EUR currency DOCX with alias Vanguard Mfg",
+    "expected_doc_class": "SIGNED_ORDER_FORM",
+    "expected_route": "EXTRACT",
+    "expected_terms": {
+      "buyer_party": "Vanguard Mfg",
+      "seller_party": "Kaboom Software Inc.",
+      "contract_value": "35000",
+      "currency": "EUR",
+      "start_date": "2026-07-15",
+      "term_length": "12",
+      "renewal_clause": "Auto-renew off",
+      "payment_terms": "Net 60"
+    },
+    "expected_flagged_fields": [],
+    "expected_account_status": "LINKED",
+    "expected_account_id": "ACC-102"
+  }
+]

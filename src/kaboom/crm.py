@@ -1,0 +1,254 @@
+"""Stages 8A, 8B, 9, 10: CRM Reference Data, Normalization, Candidate Gen, Rank & Disambiguate."""
+
+from __future__ import annotations
+
+import csv
+import re
+from pathlib import Path
+
+from rapidfuzz import fuzz
+
+from kaboom.models import (
+    AccountCandidate,
+    AccountLinkDecision,
+    AccountLinkStatus,
+    AccountRecord,
+    ContactRecord,
+)
+
+LEGAL_SUFFIXES = {
+    "inc",
+    "incorporated",
+    "llc",
+    "l.l.c",
+    "corp",
+    "corporation",
+    "ltd",
+    "limited",
+    "co",
+    "company",
+    "plc",
+    "gmbh",
+    "lp",
+    "llp",
+    "sarl",
+}
+
+
+def normalize_company_name(name: str) -> str:
+    """Normalize punctuation and strip trailing legal suffixes while preserving core tokens."""
+    cleaned = re.sub(r"[^\w\s]", " ", (name or "").lower())
+    tokens = [t for t in cleaned.split() if t]
+    while tokens and tokens[-1] in LEGAL_SUFFIXES:
+        tokens.pop()
+    return " ".join(tokens)
+
+
+def extract_domain_from_email(email: str) -> str:
+    if "@" not in email:
+        return ""
+    return email.split("@", 1)[1].strip().lower()
+
+
+class CRMIndex:
+    """Stage 8A & 8B: Loads CRM CSVs without merging duplicates, normalizes & indexes."""
+
+    def __init__(self, accounts: list[AccountRecord], contacts: list[ContactRecord]):
+        self.accounts = accounts
+        self.contacts = contacts
+        self.accounts_by_id: dict[str, AccountRecord] = {a.account_id: a for a in accounts}
+        self.contacts_by_account: dict[str, list[ContactRecord]] = {}
+        self.norm_name_groups: dict[str, list[str]] = {}
+
+        for c in contacts:
+            self.contacts_by_account.setdefault(c.account_id, []).append(c)
+
+        for a in accounts:
+            norm = normalize_company_name(a.name)
+            self.norm_name_groups.setdefault(norm, []).append(a.account_id)
+            for alias in a.aliases:
+                anorm = normalize_company_name(alias)
+                if anorm:
+                    self.norm_name_groups.setdefault(anorm, []).append(a.account_id)
+
+    @classmethod
+    def from_csv_dir(cls, data_dir: str | Path) -> "CRMIndex":
+        """Stage 8A: Load accounts.csv and contacts.csv, retaining duplicate records."""
+        base = Path(data_dir)
+        accounts: list[AccountRecord] = []
+        contacts: list[ContactRecord] = []
+
+        accounts_path = base / "accounts.csv"
+        if accounts_path.exists():
+            with accounts_path.open("r", encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    raw_aliases = row.get("aliases", "") or ""
+                    aliases = [a.strip() for a in raw_aliases.split("|") if a.strip()]
+                    accounts.append(
+                        AccountRecord(
+                            account_id=row["account_id"].strip(),
+                            name=row["name"].strip(),
+                            aliases=aliases,
+                            domain=(row.get("domain") or "").strip().lower(),
+                            tier=(row.get("tier") or "").strip(),
+                            owner=(row.get("owner") or "").strip(),
+                            notes=(row.get("notes") or "").strip(),
+                        )
+                    )
+
+        contacts_path = base / "contacts.csv"
+        if contacts_path.exists():
+            with contacts_path.open("r", encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    contacts.append(
+                        ContactRecord(
+                            contact_id=row["contact_id"].strip(),
+                            account_id=row["account_id"].strip(),
+                            name=row["name"].strip(),
+                            email=(row.get("email") or "").strip().lower(),
+                            title=(row.get("title") or "").strip(),
+                        )
+                    )
+
+        return cls(accounts=accounts, contacts=contacts)
+
+    def generate_candidates(
+        self,
+        buyer_name: str | None,
+        contact_emails: list[str] | None = None,
+        contact_names: list[str] | None = None,
+        top_k: int = 5,
+    ) -> list[AccountCandidate]:
+        """Stage 9: Exact/alias + fuzzy name + domain/contact lookup returning top-K."""
+        buyer_norm = normalize_company_name(buyer_name or "")
+        email_domains = {
+            extract_domain_from_email(e) for e in (contact_emails or []) if "@" in e
+        }
+        email_set = {e.lower() for e in (contact_emails or [])}
+        cname_set = {c.lower() for c in (contact_names or [])}
+
+        candidates: list[AccountCandidate] = []
+        for acc in self.accounts:
+            signals: list[str] = []
+            acc_norm = normalize_company_name(acc.name)
+            alias_norms = [normalize_company_name(al) for al in acc.aliases if al.strip()]
+
+            # Name & alias fuzzy scoring
+            name_scores = [fuzz.token_sort_ratio(buyer_norm, acc_norm) / 100.0] if buyer_norm else [0.0]
+            for al_norm in alias_norms:
+                if buyer_norm and al_norm:
+                    name_scores.append(fuzz.token_sort_ratio(buyer_norm, al_norm) / 100.0)
+            best_name_score = max(name_scores)
+
+            if buyer_norm and buyer_norm == acc_norm:
+                signals.append(f"exact_normalized_name:{acc.name}")
+            elif buyer_norm and buyer_norm in alias_norms:
+                signals.append(f"alias_match:{acc.name}")
+            elif best_name_score >= 0.75:
+                signals.append(f"fuzzy_name:{best_name_score:.2f}")
+
+            # Domain match
+            domain_match = bool(acc.domain and acc.domain in email_domains)
+            if domain_match:
+                signals.append(f"email_domain:{acc.domain}")
+
+            # Contact match
+            acc_contacts = self.contacts_by_account.get(acc.account_id, [])
+            contact_match = any(
+                (c.email and c.email in email_set) or (c.name.lower() in cname_set)
+                for c in acc_contacts
+            )
+            if contact_match:
+                signals.append("contact_record_match")
+
+            # Combined weighted score (exact name/alias match = 0.85 base, plus domain/contact boosts)
+            score = 0.85 * best_name_score + (0.10 if domain_match else 0.0) + (0.05 if contact_match else 0.0)
+            score = min(1.0, round(score, 4))
+
+            dup_group = len(set(self.norm_name_groups.get(acc_norm, []))) > 1
+            if score >= 0.45 or domain_match or contact_match:
+                candidates.append(
+                    AccountCandidate(
+                        account_id=acc.account_id,
+                        account_name=acc.name,
+                        domain=acc.domain,
+                        score=score,
+                        name_score=round(best_name_score, 4),
+                        domain_match=domain_match,
+                        contact_match=contact_match,
+                        matched_signals=signals,
+                        is_duplicate_name_group=dup_group,
+                    )
+                )
+
+        candidates.sort(key=lambda c: c.score, reverse=True)
+        return candidates[:top_k]
+
+    def resolve_account(
+        self,
+        buyer_name: str | None,
+        contact_emails: list[str] | None = None,
+        contact_names: list[str] | None = None,
+        threshold: float = 0.78,
+        margin: float = 0.08,
+    ) -> AccountLinkDecision:
+        """Stage 10: Rank & Disambiguate; never silently pick among duplicates or low scores."""
+        if not buyer_name or not buyer_name.strip():
+            return AccountLinkDecision(
+                status=AccountLinkStatus.UNMATCHED,
+                confidence=0.0,
+                reasoning="Buyer party name is missing; cannot link to CRM account.",
+                candidates=[],
+            )
+
+        candidates = self.generate_candidates(
+            buyer_name=buyer_name,
+            contact_emails=contact_emails,
+            contact_names=contact_names,
+            top_k=5,
+        )
+
+        if not candidates or candidates[0].score < threshold:
+            top_info = (
+                f"Best candidate '{candidates[0].account_name}' ({candidates[0].score:.2f}) below threshold {threshold:.2f}."
+                if candidates
+                else "No CRM candidate met minimum similarity."
+            )
+            return AccountLinkDecision(
+                status=AccountLinkStatus.UNMATCHED,
+                confidence=candidates[0].score if candidates else 0.0,
+                reasoning=f"Unmatched buyer '{buyer_name}'. {top_info} Will not create CRM account silently.",
+                candidates=candidates,
+            )
+
+        top1 = candidates[0]
+        if len(candidates) > 1:
+            top2 = candidates[1]
+            # Check for close score margin OR duplicate normalized name group
+            if (top1.score - top2.score) < margin or (
+                top1.is_duplicate_name_group and top2.name_score >= 0.85
+            ):
+                return AccountLinkDecision(
+                    status=AccountLinkStatus.AMBIGUOUS,
+                    confidence=top1.score,
+                    reasoning=(
+                        f"Ambiguous match between {top1.account_id} ('{top1.account_name}', {top1.score:.2f}) "
+                        f"and {top2.account_id} ('{top2.account_name}', {top2.score:.2f}). "
+                        "Routing to human review instead of guessing."
+                    ),
+                    candidates=candidates,
+                    evidence=top1.matched_signals + top2.matched_signals,
+                )
+
+        return AccountLinkDecision(
+            status=AccountLinkStatus.LINKED,
+            account_id=top1.account_id,
+            account_name=top1.account_name,
+            confidence=top1.score,
+            reasoning=(
+                f"Linked '{buyer_name}' to {top1.account_id} ('{top1.account_name}') "
+                f"with score {top1.score:.2f} and clear margin."
+            ),
+            candidates=candidates,
+            evidence=top1.matched_signals,
+        )
