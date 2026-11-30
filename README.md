@@ -2,8 +2,6 @@
 
 An evidence-first, partial-success pipeline and interactive Web UI that ingests multi-template order forms (native PDF, scanned PDF, DOCX), extracts 8 core commercial terms, verifies every field independently against a Common Document IR, links contracts to CRM accounts without silent guessing, and routes exceptions through a versioned Human-in-the-Loop (HITL) review queue.
 
-> **Demo Video (2–3 min walkthrough):** `[Add Loom link here before submission]`
-
 ---
 
 ## Architecture (15-Stage Pipeline)
