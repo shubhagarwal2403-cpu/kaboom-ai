@@ -103,7 +103,18 @@ def main(argv: list[str] | None = None) -> int:
     p_eval.add_argument("--crm-dir", default="data/crm")
     p_eval.add_argument("--json-out", default="eval/results.json")
 
+    p_ui = sub.add_parser("ui", help="Launch the Web UI dashboard")
+    p_ui.add_argument("--host", default="127.0.0.1")
+    p_ui.add_argument("--port", type=int, default=8000)
+
     args = parser.parse_args(argv)
+    if args.command == "ui":
+        import uvicorn
+        from kaboom.web import create_app
+
+        console.print(f"[bold green]Starting Kaboom Web UI at http://{args.host}:{args.port}[/bold green]")
+        uvicorn.run(create_app(), host=args.host, port=args.port)
+        return 0
     cfg = PipelineConfig.from_env()
     store = AuditStore(cfg.storage_dir)
 

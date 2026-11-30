@@ -156,6 +156,24 @@ class AuditStore:
         doc_id = f"doc_{sha256[:12]}"
         return self.get_latest_report(doc_id)
 
+    def list_latest_reports(self) -> list[ContractReport]:
+        """Return the latest version of every processed ContractReport."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT r.report_json
+                FROM reports r
+                INNER JOIN (
+                    SELECT document_id, MAX(version) AS max_v
+                    FROM reports
+                    GROUP BY document_id
+                ) latest
+                ON r.document_id = latest.document_id AND r.version = latest.max_v
+                ORDER BY r.created_at DESC
+                """
+            ).fetchall()
+        return [ContractReport.model_validate_json(r[0]) for r in rows]
+
     def find_prior_contract_for_account(
         self, account_id: str, exclude_doc_id: str
     ) -> ContractReport | None:

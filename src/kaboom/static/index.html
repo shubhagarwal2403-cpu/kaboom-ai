@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kaboom | Order Form Extraction & CRM Linking</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --border: #dfe4ef;
+      --text: #182235;
+      --muted: #5c6880;
+      --primary: #3b4cca;
+      --primary-soft: #eef1ff;
+      --green: #16794f;
+      --green-bg: #e7f6ee;
+      --amber: #9a5b00;
+      --amber-bg: #fff4df;
+      --red: #b42318;
+      --red-bg: #feece9;
+      --purple: #6941c6;
+      --purple-bg: #f4ebff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: #141c33;
+      color: #fff;
+      padding: 14px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+    header .sub { font-size: 12px; color: #b7c2df; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input[type="text"] {
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    button {
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+    }
+    button.secondary { background: #2c385e; color: #fff; }
+    button.outline { background: #fff; color: var(--text); border-color: var(--border); }
+    button.small { padding: 4px 8px; font-size: 12px; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+      padding: 16px 20px;
+      min-height: calc(100vh - 64px);
+    }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .sidebar-list { display: flex; flex-direction: column; gap: 8px; max-height: 75vh; overflow-y: auto; }
+    .doc-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .doc-item:hover { background: #f8faff; }
+    .doc-item.active { border-color: var(--primary); background: var(--primary-soft); }
+    .doc-name { font-weight: 600; font-size: 13px; word-break: break-word; }
+    .doc-meta { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .b-pass { background: var(--green-bg); color: var(--green); }
+    .b-warn { background: var(--amber-bg); color: var(--amber); }
+    .b-fail { background: var(--red-bg); color: var(--red); }
+    .b-info { background: var(--purple-bg); color: var(--purple); }
+
+    .summary-box {
+      background: #f8faff;
+      border-left: 4px solid var(--primary);
+      padding: 10px 14px;
+      border-radius: 6px;
+      white-space: pre-line;
+      font-size: 13.5px;
+      line-height: 1.5;
+      margin: 10px 0;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: top; }
+    th { font-size: 11.5px; text-transform: uppercase; color: var(--muted); }
+    .quote { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; color: #39445c; }
+    .section-title { font-size: 14px; font-weight: 700; margin: 16px 0 6px; display: flex; align-items: center; justify-content: space-between; }
+    .hitl-box {
+      background: var(--amber-bg);
+      border: 1px solid #f0cf8c;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 8px;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .kpi { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #fafbfe; }
+    .kpi .label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .kpi .val { font-size: 20px; font-weight: 700; margin-top: 2px; }
+    pre.ir {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      max-height: 220px;
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Kaboom | Order Form Extraction & CRM Account Linking</h1>
+      <div class="sub">Evidence-first extraction • Field-level verification • Human-in-the-loop Controlled Resume</div>
+    </div>
+    <div class="toolbar">
+      <select id="sampleSelect"></select>
+      <button onclick="runSelectedSample()">Run Sample</button>
+      <button class="secondary" onclick="runBatch()">Run All Samples</button>
+      <label class="outline" style="background:#fff;color:#182235;padding:6px 10px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;">
+        Upload PDF/DOCX
+        <input id="fileUpload" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" style="display:none" onchange="uploadFile(this)" />
+      </label>
+      <button class="secondary" onclick="runEval()">Run 14-Case Eval</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="panel">
+      <div class="section-title" style="margin-top:0">
+        <span>Processed Documents</span>
+        <span id="openQueueBadge" class="badge b-warn">0 Open Review</span>
+      </div>
+      <div id="docList" class="sidebar-list">
+        <div style="color:var(--muted);font-size:13px;">No documents processed yet. Click <b>Run Sample</b> or <b>Run All Samples</b>.</div>
+      </div>
+    </aside>
+
+    <main class="panel" id="mainPane">
+      <div style="color:var(--muted);font-size:14px;">Select a document on the left, upload a file, or click <b>Run 14-Case Eval</b> to inspect metrics.</div>
+    </main>
+  </div>
+
+  <script>
+    let allAccounts = [];
+    let currentDocId = null;
+
+    function statusBadge(status) {
+      if (["PASS", "PROCESSED", "LINKED", "SIGNED_ORDER_FORM"].includes(status)) return `<span class="badge b-pass">${status}</span>`;
+      if (["AMENDMENT"].includes(status)) return `<span class="badge b-info">${status}</span>`;
+      if (["MISSING", "CONFLICT", "REVIEW", "AMBIGUOUS", "PARTIAL_NEEDS_REVIEW", "HOLD_UNCERTAIN_CLASS", "UNCERTAIN_REVIEW"].includes(status)) return `<span class="badge b-warn">${status}</span>`;
+      return `<span class="badge b-fail">${status}</span>`;
+    }
+
+    async function init() {
+      const [samplesRes, acctsRes] = await Promise.all([
+        fetch("/api/sample-docs").then(r => r.json()),
+        fetch("/api/crm/accounts").then(r => r.json()),
+      ]);
+      allAccounts = acctsRes.accounts || [];
+      const sel = document.getElementById("sampleSelect");
+      sel.innerHTML = (samplesRes.files || []).map(f => `<option value="${f}">${f}</option>`).join("");
+      await refreshSidebar();
+    }
+
+    async function refreshSidebar() {
+      const [repRes, revRes] = await Promise.all([
+        fetch("/api/reports").then(r => r.json()),
+        fetch("/api/review?status=OPEN").then(r => r.json()),
+      ]);
+      const reports = repRes.reports || [];
+      const openTasks = revRes.tasks || [];
+      document.getElementById("openQueueBadge").textContent = `${openTasks.length} Open Review`;
+
+      const list = document.getElementById("docList");
+      if (!reports.length) {
+        list.innerHTML = `<div style="color:var(--muted);font-size:13px;">No documents processed yet.</div>`;
+        return;
+      }
+      list.innerHTML = reports.map(r => `
+        <div class="doc-item ${r.document_id === currentDocId ? "active" : ""}" onclick="selectDoc('${r.document_id}')">
+          <div class="doc-name">${r.file_name}</div>
+          <div class="doc-meta">
+            <span>${statusBadge(r.document_status)}</span>
+            <span>v${r.version}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function selectDoc(docId) {
+      currentDocId = docId;
+      await refreshSidebar();
+      const data = await fetch(`/api/reports/${docId}`).then(r => r.json());
+      renderReport(data.report, data.ir_preview);
+    }
+
+    function renderReport(rep, irPreview) {
+      const main = document.getElementById("mainPane");
+      const openTasks = (rep.review_tasks || []).filter(t => t.status === "OPEN");
+
+      let termsHtml = "";
+      const termEntries = Object.entries(rep.terms || {});
+      if (termEntries.length) {
+        termsHtml = `
+          <div class="section-title">Field Evidence Ledger (8 Core Terms)</div>
+          <table>
+            <thead><tr><th>Field</th><th>Value</th><th>Status</th><th>Page</th><th>Source Quote / Reason</th><th>Action</th></tr></thead>
+            <tbody>
+              ${termEntries.map(([fname, e]) => {
+                const task = openTasks.find(t => t.target_field === fname);
+                const val = e.normalized_value !== null && e.normalized_value !== undefined ? e.normalized_value : e.extracted_value;
+                return `
+                  <tr>
+                    <td><b>${fname}</b>${e.human_corrected ? ' <span class="badge b-info">HUMAN</span>' : ""}</td>
+                    <td>${val ?? "<i>None</i>"}</td>
+                    <td>${statusBadge(e.status)}</td>
+                    <td>${e.page_number ?? "-"}</td>
+                    <td><div class="quote">${e.exact_quote || e.reason}</div></td>
+                    <td>${task ? `<button class="small" onclick="promptCorrectField('${task.task_id}', '${fname}')">Fix</button>` : "-"}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        `;
+      }
+
+      let acctHtml = "";
+      if (rep.account_link) {
+        const al = rep.account_link;
+        const acctTask = openTasks.find(t => t.reason === "AMBIGUOUS_ACCOUNT" || t.reason === "UNMATCHED_ACCOUNT");
+        const cands = (al.candidates || []).map(c =>
+          `<li><b>${c.account_id}</b> — ${c.account_name} (score: <b>${c.score.toFixed(2)}</b>, signals: ${c.matched_signals.join(", ") || "fuzzy"})</li>`
+        ).join("");
+        acctHtml = `
+          <div class="section-title">CRM Account Linking ${statusBadge(al.status)}</div>
+          <div style="font-size:13px;">${al.reasoning}</div>
+          ${cands ? `<ul style="font-size:12.5px;margin:6px 0 0 18px;">${cands}</ul>` : ""}
+          ${acctTask ? `
+            <div class="hitl-box">
+              <b>Human Disambiguation Required:</b>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+                <select id="acctPick_${acctTask.task_id}">
+                  ${allAccounts.map(a => `<option value="${a.account_id}">${a.account_id} — ${a.name}</option>`).join("")}
+                </select>
+                <button class="small" onclick="chooseAccount('${acctTask.task_id}')">Link Selected Account</button>
+                <button class="small outline" onclick="markNewCompany('${acctTask.task_id}')">Mark New Company</button>
+              </div>
+            </div>
+          ` : ""}
+        `;
+      }
+
+      const classTask = openTasks.find(t => t.reason === "UNCERTAIN_CLASSIFICATION");
+      const classHitl = classTask ? `
+        <div class="hitl-box">
+          <b>Uncertain Classification Review:</b> ${classTask.details}
+          <div style="margin-top:6px;display:flex;gap:8px;">
+            <button class="small" onclick="resolveSimple('${classTask.task_id}', 'APPROVE')">Approve</button>
+            <button class="small outline" onclick="resolveSimple('${classTask.task_id}', 'REJECT_DOCUMENT')">Reject Non-Contract</button>
+          </div>
+        </div>
+      ` : "";
+
+      const amendHtml = rep.amendment_impact ? `
+        <div class="hitl-box" style="background:var(--purple-bg);border-color:#d6bbfb;">
+          <b>Amendment Impact:</b> ${rep.amendment_impact.summary}
+        </div>
+      ` : "";
+
+      main.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 style="margin:0;font-size:17px;">${rep.file_name}</h2>
+            <div style="font-size:12px;color:var(--muted);">ID: ${rep.document_id} • Version: v${rep.version} • SHA-256: ${rep.sha256.slice(0, 12)}...</div>
+          </div>
+          <div>${statusBadge(rep.classification.doc_class)} ${statusBadge(rep.document_status)}</div>
+        </div>
+        <div class="summary-box">${rep.two_line_summary}</div>
+        <div style="font-size:12.5px;color:var(--muted);">
+          <b>Classification Reason:</b> ${rep.classification.reason}
+          ${rep.classification.evidence_quotes?.length ? `<br/><b>Evidence:</b> <span class="quote">${rep.classification.evidence_quotes.join(" | ")}</span>` : ""}
+        </div>
+        ${classHitl}
+        ${amendHtml}
+        ${termsHtml}
+        ${acctHtml}
+        <div class="section-title">Common Document IR Preview</div>
+        <pre class="ir">${(irPreview || "").replace(/</g, "&lt;")}</pre>
+      `;
+    }
+
+    async function runSelectedSample() {
+      const file_name = document.getElementById("sampleSelect").value;
+      const res = await fetch("/api/process/sample", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({file_name})
+      }).then(r => r.json());
+      await selectDoc(res.report.document_id);
+    }
+
+    async function runBatch() {
+      const main = document.getElementById("mainPane");
+      main.innerHTML = `<div style="font-size:14px;">Processing all sample documents...</div>`;
+      const res = await fetch("/api/process/batch", {method: "POST"}).then(r => r.json());
+      if (res.reports?.length) {
+        await selectDoc(res.reports[0].document_id);
+      } else {
+        await refreshSidebar();
+      }
+    }
+
+    async function uploadFile(input) {
+      if (!input.files.length) return;
+      const fd = new FormData();
+      fd.append("file", input.files[0]);
+      const res = await fetch("/api/process/upload", {method: "POST", body: fd}).then(r => r.json());
+      input.value = "";
+      if (res.report) {
+        await selectDoc(res.report.document_id);
+      } else {
+        alert(res.detail || "Upload failed");
+      }
+    }
+
+    async function promptCorrectField(taskId, fieldName) {
+      const val = prompt(`Enter verified value for '${fieldName}':`);
+      if (!val) return;
+      const res = await fetch(`/api/review/${taskId}/resolve`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({action_type: "CORRECT_VALUE", new_value: val, reviewer: "ui-reviewer", reason: "Corrected via Web UI"})
+      }).then(r => r.json());
+      await selectDoc(res.report.document_id);
+    }
+
+    async function chooseAccount(taskId) {
+      const acctId = document.getElementById(`acctPick_${taskId}`).value;
+      const res = await fetch(`/api/review/${taskId}/resolve`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({action_type: "CHOOSE_ACCOUNT", new_value: acctId, reviewer: "ui-reviewer", reason: "Selected in Web UI"})
+      }).then(r => r.json());
+      await selectDoc(res.report.document_id);
+    }
+
+    async function markNewCompany(taskId) {
+      await resolveSimple(taskId, "MARK_NEW_COMPANY");
+    }
+
+    async function resolveSimple(taskId, actionType) {
+      const res = await fetch(`/api/review/${taskId}/resolve`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({action_type: actionType, reviewer: "ui-reviewer", reason: "Reviewed in Web UI"})
+      }).then(r => r.json());
+      await selectDoc(res.report.document_id);
+    }
+
+    async function runEval() {
+      const main = document.getElementById("mainPane");
+      main.innerHTML = `<div style="font-size:14px;">Running 14-case gold evaluation...</div>`;
+      const {summary} = await fetch("/api/eval", {method: "POST"}).then(r => r.json());
+      const pct = v => `${(v * 100).toFixed(1)}%`;
+      main.innerHTML = `
+        <h2 style="margin-top:0;">Evaluation Scorecard (${summary.cases_passed}/${summary.total_cases} Passed)</h2>
+        <div class="grid-2">
+          <div class="kpi"><div class="label">Classification Accuracy</div><div class="val">${pct(summary.classification_accuracy)}</div></div>
+          <div class="kpi"><div class="label">Avg Field Accuracy</div><div class="val">${pct(summary.avg_field_accuracy)}</div></div>
+          <div class="kpi"><div class="label">Evidence Support</div><div class="val">${pct(summary.avg_evidence_support_rate)}</div></div>
+          <div class="kpi"><div class="label">Verifier Prec / Rec</div><div class="val">${pct(summary.verifier_precision)} / ${pct(summary.verifier_recall)}</div></div>
+          <div class="kpi"><div class="label">Account Link Accuracy</div><div class="val">${pct(summary.account_link_accuracy)}</div></div>
+          <div class="kpi"><div class="label">Ambiguity Handling</div><div class="val">${pct(summary.ambiguity_handling_accuracy)}</div></div>
+          <div class="kpi"><div class="label">False Acceptance Rate</div><div class="val">${pct(summary.false_acceptance_rate)}</div></div>
+          <div class="kpi"><div class="label">False Link Rate</div><div class="val">${pct(summary.false_link_rate)}</div></div>
+        </div>
+        <div class="section-title">Per-Case Breakdown</div>
+        <table>
+          <thead><tr><th>Case ID</th><th>Result</th><th>Field Acc</th><th>OCR Conf</th><th>Notes</th></tr></thead>
+          <tbody>
+            ${summary.case_results.map(c => `
+              <tr>
+                <td><b>${c.case_id}</b></td>
+                <td>${c.passed ? '<span class="badge b-pass">PASS</span>' : '<span class="badge b-fail">FAIL</span>'}</td>
+                <td>${pct(c.field_accuracy)}</td>
+                <td>${c.avg_ocr_confidence ?? "-"}</td>
+                <td>${(c.notes || []).join("; ") || "All checks passed"}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    init();
+  </script>
+</body>
+</html>

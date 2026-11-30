@@ -45,6 +45,13 @@ No external API keys are required to run the default `LLM_PROVIDER=deterministic
 
 ## Running the Demo
 
+### Option 1: Web UI Dashboard
+```bash
+kaboom ui
+# Open http://127.0.0.1:8000 in your browser
+```
+
+### Option 2: CLI
 ```bash
 # 1. Process a single order form
 kaboom run data/documents/case_01_northwind_standard.pdf

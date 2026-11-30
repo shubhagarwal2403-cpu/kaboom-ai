@@ -152,3 +152,25 @@ def test_stretch_goal_amendment_delta(pipeline_env):
     assert amend.amendment_impact.prior_value == 48000.0
     assert amend.amendment_impact.new_value == 62000.0
     assert amend.amendment_impact.delta_value == 14000.0
+
+
+def test_web_ui_endpoints(tmp_path: Path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from kaboom.web import create_app
+
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "ui_storage"))
+    app = create_app(crm_dir=CRM_DIR, docs_dir=DOC_DIR, gold_file=ROOT / "eval" / "gold_cases.json")
+    client = TestClient(app)
+
+    assert client.get("/").status_code == 200
+    samples = client.get("/api/sample-docs").json()["files"]
+    assert "case_01_northwind_standard.pdf" in samples
+
+    res = client.post("/api/process/sample", json={"file_name": "case_01_northwind_standard.pdf"})
+    assert res.status_code == 200
+    doc_id = res.json()["report"]["document_id"]
+
+    rep = client.get(f"/api/reports/{doc_id}")
+    assert rep.status_code == 200
+    assert rep.json()["report"]["account_link"]["account_id"] == "ACC-101"
+
