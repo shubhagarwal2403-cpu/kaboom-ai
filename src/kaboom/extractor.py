@@ -91,28 +91,47 @@ class DeterministicExtractor:
     """Zero-key, pattern + table-aware structured extractor with conflict detection."""
 
     def extract(self, doc_ir: DocumentIR) -> RawExtraction:
-        lines = [ln.strip() for ln in doc_ir.full_text.splitlines() if ln.strip()]
+        raw_lines = [ln.strip() for ln in doc_ir.full_text.splitlines() if ln.strip()]
+        # Also pair adjacent label->value lines (common in borderless tables / OCR)
+        lines = list(raw_lines)
+        label_only_pat = re.compile(
+            r"^(buyer\s*party|seller\s*party|buyer|seller|customer|client|contract\s*value|"
+            r"currency|start\s*date|effective\s*date|term\s*length|renewal\s*clause|payment\s*terms)$",
+            re.IGNORECASE,
+        )
+        for i in range(len(raw_lines) - 1):
+            if label_only_pat.match(raw_lines[i]):
+                lines.append(f"{raw_lines[i]}: {raw_lines[i + 1]}")
+
         fields: dict[str, ExtractedField] = {}
 
-        # Helper to collect all matches across lines
+        # Helper to collect all matches across lines (prefer primary label patterns; only use fallbacks if none found)
         def find_candidates(patterns: list[str]) -> list[tuple[str, str]]:
-            results: list[tuple[str, str]] = []
-            seen_vals: set[str] = set()
-            for ln in lines:
-                for pat in patterns:
+            for pat in patterns:
+                results: list[tuple[str, str]] = []
+                seen_vals: set[str] = set()
+                for ln in lines:
                     m = re.search(pat, ln, re.IGNORECASE)
                     if m:
                         val = m.group(1).strip(" |;:")
                         if val and val.lower() not in seen_vals:
                             seen_vals.add(val.lower())
                             results.append((val, ln))
-                        break
-            return results
+                if results:
+                    # Deduplicate truncated line-wrap prefixes when a full table cell has the complete text
+                    deduped: list[tuple[str, str]] = []
+                    for val, ln in results:
+                        vl = val.lower()
+                        if any(vl != ov.lower() and ov.lower().startswith(vl) for ov, _ in results):
+                            continue
+                        deduped.append((val, ln))
+                    return deduped
+            return []
 
         # 1. buyer_party
         buyer_cands = find_candidates(
             [
-                r"(?:buyer|customer|client|bill\s+to|subscriber|purchaser)\s*(?:name|legal\s+name)?\s*[:\|]\s*([A-Za-z0-9 &.,'()-]{2,80})",
+                r"(?:buyer|customer|client|bill\s+to|subscriber|purchaser)\s*(?:party|name|legal\s+name)?\s*[:\|]\s*([A-Za-z0-9 &.,'()-]{2,80})",
                 r"between\s+Kaboom\s+Software\s+Inc\.?\s+and\s+([A-Za-z0-9 &.,'()-]{2,80})",
             ]
         )
@@ -123,8 +142,8 @@ class DeterministicExtractor:
         # 2. seller_party
         seller_cands = find_candidates(
             [
-                r"(?:seller|vendor|provider|supplier)\s*(?:name|legal\s+name)?\s*[:\|]\s*([A-Za-z0-9 &.,'()-]{2,80})",
-                r"\b(Kaboom\s+Software\s+Inc\.?)\b",
+                r"(?:seller|vendor|provider|supplier)\s*(?:party|name|legal\s+name)?\s*[:\|]\s*([A-Za-z0-9 &.,'()-]{2,80})",
+                r"\b(Kaboom\s+(?:Software|Cloud\s+Technologies)\s+Inc\.?)\b",
             ]
         )
         fields["seller_party"] = self._build_field(
@@ -177,8 +196,8 @@ class DeterministicExtractor:
         # 7. renewal_clause
         renewal_cands = find_candidates(
             [
-                r"(?:renewal\s+clause|renewal\s+terms|renewal)\s*[:\|]\s*(.{5,140})",
-                r"(auto[-\s]?renew(?:al)?[^.;\n]{0,100}(?:off|disabled|opt[-\s]?out|notice|days)[^.;\n]{0,60})",
+                r"(?:renewal\s+clause|renewal\s+terms|renewal)\s*[:\|]\s*(.{5,220})",
+                r"(auto[-\s]?renew(?:al)?[^.;\n]{0,140}(?:off|disabled|opt[-\s]?out|notice|days)[^.;\n]{0,80})",
             ]
         )
         fields["renewal_clause"] = self._build_field(

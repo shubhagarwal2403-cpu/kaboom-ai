@@ -32,6 +32,7 @@ LEGAL_SUFFIXES = {
     "lp",
     "llp",
     "sarl",
+    "pvt",
 }
 
 

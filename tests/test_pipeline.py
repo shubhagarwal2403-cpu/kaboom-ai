@@ -203,3 +203,49 @@ def test_web_ui_endpoints(tmp_path: Path, monkeypatch):
     assert up_resp.json()["report"]["account_link"]["status"] == "LINKED"
     assert up_resp.json()["report"]["account_link"]["account_id"] == "CUST-999"
 
+
+def test_table_order_form_buyer_party_and_seller_party(pipeline_env, tmp_path: Path):
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    pipeline, _, _ = pipeline_env
+    pdf_path = tmp_path / "acme_table_order_form.pdf"
+    doc = SimpleDocTemplate(str(pdf_path), pagesize=letter)
+    styles = getSampleStyleSheet()
+    tbl = Table(
+        [
+            ["Buyer Party", "Acme Systems Pvt Ltd"],
+            ["Buyer Contact Email", "mira.chen@acmesystems.com"],
+            ["Seller Party", "Kaboom Cloud Technologies Inc"],
+            ["Contract Value", "USD 120,000"],
+            ["Currency", "USD"],
+            ["Start Date", "January 1, 2027"],
+            ["Term Length", "12 months"],
+            ["Renewal Clause", "Automatically renews for successive 12-month periods unless either party gives 30 days written notice."],
+            ["Payment Terms", "Net 30 from invoice date"],
+        ],
+        colWidths=[150, 340],
+    )
+    tbl.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.grey)]))
+    doc.build(
+        [
+            Paragraph("<b>KABOOM CLOUD - SOFTWARE ORDER FORM</b>", styles["Title"]),
+            Spacer(1, 10),
+            tbl,
+            Spacer(1, 12),
+            Paragraph("Buyer Signature: Mira Chen", styles["Normal"]),
+            Paragraph("Signed by: Mira Chen | Title: VP, Procurement | Date: December 15, 2026", styles["Normal"]),
+        ]
+    )
+
+    rep = pipeline.process_file(pdf_path)
+    assert rep.classification.doc_class == DocumentClass.SIGNED_ORDER_FORM
+    assert rep.terms["buyer_party"].extracted_value == "Acme Systems Pvt Ltd"
+    assert rep.terms["buyer_party"].status == VerificationStatus.PASS
+    assert rep.terms["seller_party"].extracted_value == "Kaboom Cloud Technologies Inc"
+    assert rep.terms["contract_value"].normalized_value == 120000.0
+    assert rep.terms["start_date"].normalized_value == "2027-01-01"
+    assert rep.flagged_fields == []
+
